@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WordQuest — 英文單字冒險</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sky: #4FC3F7;
+    --ocean: #0288D1;
+    --deep: #01579B;
+    --sun: #FFD54F;
+    --flame: #FF7043;
+    --mint: #69F0AE;
+    --soft: #E3F2FD;
+    --card-bg: #FFFFFF;
+    --text: #1A237E;
+    --text-light: #5C6BC0;
+    --radius: 18px;
+    --shadow: 0 8px 32px rgba(2,136,209,0.13);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: linear-gradient(135deg, #E3F2FD 0%, #E8F5E9 50%, #FFF9C4 100%);
+    min-height: 100vh;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* ── FLOATING SHAPES ── */
+  .bg-shapes { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .shape { position: absolute; border-radius: 50%; opacity: 0.18; }
+  .s1 { width: 340px; height: 340px; background: var(--sky); top: -80px; left: -80px; animation: drift 8s ease-in-out infinite; }
+  .s2 { width: 220px; height: 220px; background: var(--sun); top: 60%; right: -60px; animation: drift 11s ease-in-out infinite reverse; }
+  .s3 { width: 160px; height: 160px; background: var(--mint); bottom: 80px; left: 15%; animation: drift 9s ease-in-out infinite 2s; }
+  @keyframes drift { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-20px) scale(1.05); } }
+
+  /* ── SCREENS ── */
+  .screen { display: none; min-height: 100vh; position: relative; z-index: 1; padding: 20px 16px 40px; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  /* ── LOGO ── */
+  .logo { font-family: 'Fredoka One', cursive; font-size: 2.8rem; color: var(--ocean); letter-spacing: 1px; text-shadow: 3px 3px 0 rgba(2,136,209,0.2); margin-bottom: 4px; }
+  .logo span { color: var(--flame); }
+  .tagline { font-size: 0.95rem; color: var(--text-light); font-weight: 600; margin-bottom: 32px; }
+
+  /* ── HERO AVATAR ── */
+  .hero-avatar { width: 120px; height: 120px; background: linear-gradient(135deg, var(--sky), var(--ocean)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3.2rem; margin: 20px 0 24px; box-shadow: 0 12px 36px rgba(2,136,209,0.25), 0 0 0 6px rgba(79,195,247,0.2); animation: bob 3s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  /* ── BUTTONS ── */
+  .btn { border: none; cursor: pointer; font-family: 'Nunito', sans-serif; font-weight: 800; border-radius: var(--radius); transition: transform 0.12s, box-shadow 0.12s; }
+  .btn:active { transform: scale(0.95); }
+  .btn-primary { background: linear-gradient(135deg, var(--sky), var(--ocean)); color: #fff; padding: 14px 36px; font-size: 1.05rem; box-shadow: 0 6px 20px rgba(2,136,209,0.35); width: 100%; max-width: 320px; }
+  .btn-primary:hover { box-shadow: 0 10px 28px rgba(2,136,209,0.45); transform: translateY(-2px); }
+  .btn-secondary { background: #fff; color: var(--ocean); padding: 12px 28px; font-size: 0.95rem; border: 2px solid var(--sky); }
+  .btn-secondary:hover { background: var(--soft); }
+  .btn-danger { background: linear-gradient(135deg, #FF7043, #E64A19); color: #fff; padding: 10px 24px; font-size: 0.9rem; box-shadow: 0 4px 14px rgba(255,112,67,0.3); }
+  .btn-success { background: linear-gradient(135deg, #66BB6A, #388E3C); color: #fff; padding: 14px 36px; font-size: 1.05rem; box-shadow: 0 6px 20px rgba(102,187,106,0.35); width: 100%; max-width: 320px; }
+  .gap { gap: 12px; display: flex; flex-direction: column; align-items: center; width: 100%; }
+
+  /* ── CARD ── */
+  .card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; width: 100%; max-width: 480px; }
+
+  /* ── HOME SCREEN ── */
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; max-width: 420px; margin-bottom: 20px; }
+  .menu-item { background: #fff; border-radius: var(--radius); padding: 20px 14px; text-align: center; cursor: pointer; box-shadow: var(--shadow); transition: transform 0.15s, box-shadow 0.15s; border: 2px solid transparent; }
+  .menu-item:hover { transform: translateY(-4px); box-shadow: 0 14px 36px rgba(2,136,209,0.18); border-color: var(--sky); }
+  .menu-item .icon { font-size: 2.2rem; display: block; margin-bottom: 8px; }
+  .menu-item .label { font-weight: 800; font-size: 0.9rem; color: var(--text); }
+  .menu-item .sub { font-size: 0.75rem; color: var(--text-light); margin-top: 2px; }
+
+  /* ── STAT BAR ── */
+  .stat-bar { display: flex; gap: 16px; background: #fff; border-radius: 14px; padding: 12px 20px; box-shadow: var(--shadow); margin-bottom: 24px; width: 100%; max-width: 420px; justify-content: space-around; }
+  .stat { text-align: center; }
+  .stat .val { font-family: 'Fredoka One', cursive; font-size: 1.5rem; color: var(--ocean); }
+  .stat .lbl { font-size: 0.7rem; color: var(--text-light); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── EXP BAR ── */
+  .exp-wrap { width: 100%; max-width: 420px; margin-bottom: 20px; }
+  .exp-label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; color: var(--text-light); margin-bottom: 6px; }
+  .exp-bar { height: 12px; background: #E3F2FD; border-radius: 99px; overflow: hidden; }
+  .exp-fill { height: 100%; background: linear-gradient(90deg, var(--mint), var(--ocean)); border-radius: 99px; transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+
+  /* ── VOCAB SCREEN ── */
+  .topic-tabs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; width: 100%; max-width: 480px; }
+  .tab { padding: 8px 16px; border-radius: 99px; font-size: 0.82rem; font-weight: 800; border: 2px solid var(--sky); background: #fff; color: var(--ocean); cursor: pointer; transition: all 0.15s; }
+  .tab.active, .tab:hover { background: var(--ocean); color: #fff; border-color: var(--ocean); }
+
+  .word-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 480px; }
+  .word-card { background: #fff; border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); cursor: pointer; transition: transform 0.15s; position: relative; overflow: hidden; }
+  .word-card:hover { transform: translateY(-3px); }
+  .word-card .en { font-family: 'Fredoka One', cursive; font-size: 1.3rem; color: var(--ocean); }
+  .word-card .phonetic { font-size: 0.72rem; color: var(--text-light); margin: 2px 0; }
+  .word-card .zh { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+  .word-card .pos-badge { position: absolute; top: 10px; right: 10px; font-size: 0.65rem; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--soft); color: var(--ocean); }
+  .word-card .fav { position: absolute; bottom: 10px; right: 10px; font-size: 1rem; cursor: pointer; }
+  .word-card .status-dot { position: absolute; top: 10px; left: 10px; width: 8px; height: 8px; border-radius: 50%; }
+  .dot-new { background: #B0BEC5; }
+  .dot-learning { background: var(--sun); }
+  .dot-mastered { background: var(--mint); }
+
+  /* ── QUIZ SCREEN ── */
+  .quiz-header { width: 100%; max-width: 480px; margin-bottom: 16px; }
+  .quiz-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .q-counter { font-weight: 800; color: var(--text-light); font-size: 0.85rem; }
+  .q-score { font-family: 'Fredoka One', cursive; font-size: 1.1rem; color: var(--ocean); }
+  .progress-bar { height: 8px; background: #E3F2FD; border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--sky), var(--ocean)); border-radius: 99px; transition: width 0.4s; }
+
+  .question-card { width: 100%; max-width: 480px; background: #fff; border-radius: var(--radius); padding: 28px 24px; box-shadow: var(--shadow); margin-bottom: 20px; text-align: center; }
+  .q-type { font-size: 0.75rem; font-weight: 800; color: var(--text-light); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .q-word { font-family: 'Fredoka One', cursive; font-size: 2.4rem; color: var(--ocean); margin-bottom: 8px; }
+  .q-hint { font-size: 0.85rem; color: var(--text-light); }
+
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 480px; }
+  .option-btn { padding: 16px 12px; background: #fff; border: 2px solid #E3F2FD; border-radius: 14px; font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--text); cursor: pointer; transition: all 0.15s; text-align: center; }
+  .option-btn:hover:not(:disabled) { border-color: var(--sky); background: var(--soft); transform: translateY(-2px); }
+  .option-btn.correct { background: #E8F5E9; border-color: #66BB6A; color: #2E7D32; }
+  .option-btn.wrong { background: #FFEBEE; border-color: #EF5350; color: #C62828; }
+  .option-btn:disabled { cursor: default; }
+
+  /* ── FEEDBACK TOAST ── */
+  .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-80px); background: #fff; border-radius: 14px; padding: 14px 28px; box-shadow: 0 8px 32px rgba(0,0,0,0.15); font-weight: 800; font-size: 1rem; z-index: 999; transition: transform 0.35s cubic-bezier(.4,0,.2,1); white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.correct-toast { color: #2E7D32; border-left: 5px solid #66BB6A; }
+  .toast.wrong-toast { color: #C62828; border-left: 5px solid #EF5350; }
+
+  /* ── RESULT SCREEN ── */
+  .result-circle { width: 140px; height: 140px; border-radius: 50%; background: linear-gradient(135deg, var(--sky), var(--ocean)); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 12px 36px rgba(2,136,209,0.3); margin: 24px 0; color: #fff; }
+  .result-circle .pct { font-family: 'Fredoka One', cursive; font-size: 2.6rem; line-height: 1; }
+  .result-circle .lbl { font-size: 0.8rem; font-weight: 700; opacity: 0.85; }
+
+  .result-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; width: 100%; max-width: 400px; margin-bottom: 24px; }
+  .r-stat { background: #fff; border-radius: 14px; padding: 14px; text-align: center; box-shadow: var(--shadow); }
+  .r-stat .rv { font-family: 'Fredoka One', cursive; font-size: 1.6rem; color: var(--ocean); }
+  .r-stat .rl { font-size: 0.72rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; }
+
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 998; }
+  .confetti-piece { position: absolute; width: 10px; height: 10px; border-radius: 2px; animation: fall linear forwards; }
+  @keyframes fall { 0% { transform: translateY(-20px) rotate(0deg); opacity: 1; } 100% { transform: translateY(100vh) rotate(720deg); opacity: 0; } }
+
+  /* ── PROFILE SCREEN ── */
+  .profile-avatar { width: 100px; height: 100px; background: linear-gradient(135deg, var(--sky), var(--deep)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.8rem; margin: 16px 0; box-shadow: 0 8px 24px rgba(2,136,209,0.25); }
+  .profile-name { font-family: 'Fredoka One', cursive; font-size: 1.6rem; color: var(--ocean); }
+  .profile-title { font-size: 0.8rem; font-weight: 700; color: var(--text-light); margin-bottom: 20px; }
+  .badges-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 400px; margin-bottom: 20px; }
+  .badge { background: #fff; border-radius: 12px; padding: 12px 8px; text-align: center; box-shadow: var(--shadow); }
+  .badge .bicon { font-size: 1.6rem; }
+  .badge .bname { font-size: 0.65rem; font-weight: 700; color: var(--text-light); margin-top: 4px; }
+  .badge.locked { opacity: 0.35; filter: grayscale(1); }
+
+  /* ── NAV ── */
+  .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #E3F2FD; display: flex; z-index: 100; box-shadow: 0 -4px 20px rgba(2,136,209,0.08); }
+  .nav-item { flex: 1; padding: 10px 0 14px; text-align: center; cursor: pointer; transition: background 0.15s; }
+  .nav-item:hover { background: var(--soft); }
+  .nav-item .ni { font-size: 1.4rem; display: block; }
+  .nav-item .nl { font-size: 0.65rem; font-weight: 800; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; }
+  .nav-item.active .nl { color: var(--ocean); }
+  .nav-item.active .ni { transform: scale(1.15); }
+
+  /* ── MISC ── */
+  .section-title { font-family: 'Fredoka One', cursive; font-size: 1.3rem; color: var(--text); margin-bottom: 14px; width: 100%; max-width: 480px; }
+  .streak-badge { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, var(--sun), var(--flame)); color: #fff; padding: 6px 16px; border-radius: 99px; font-weight: 800; font-size: 0.85rem; margin-bottom: 16px; }
+  .back-btn { align-self: flex-start; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--ocean); margin-bottom: 8px; padding: 4px 8px; }
+
+  @media (max-width: 360px) {
+    .word-grid { grid-template-columns: 1fr; }
+    .options-grid { grid-template-columns: 1fr; }
+  }
+  .pb-nav { padding-bottom: 90px; }
+</style>
+</head>
+<body>
+
+<div class="bg-shapes">
+  <div class="shape s1"></div>
+  <div class="shape s2"></div>
+  <div class="shape s3"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+<div class="confetti" id="confetti"></div>
+
+<!-- ══ HOME SCREEN ══ -->
+<div class="screen active pb-nav" id="screen-home">
+  <div class="logo">Word<span>Quest</span></div>
+  <div class="tagline">🌟 每日學習，解鎖英文超能力！</div>
+
+  <div class="streak-badge">🔥 連續 7 天！保持下去！</div>
+
+  <div class="stat-bar">
+    <div class="stat"><div class="val" id="home-lv">12</div><div class="lbl">等級</div></div>
+    <div class="stat"><div class="val" id="home-star">248</div><div class="lbl">⭐ 星星</div></div>
+    <div class="stat"><div class="val" id="home-words">94</div><div class="lbl">已學單字</div></div>
+  </div>
+
+  <div class="exp-wrap">
+    <div class="exp-label"><span>Lv.12 Explorer</span><span id="exp-text">680 / 1000 EXP</span></div>
+    <div class="exp-bar"><div class="exp-fill" id="exp-fill" style="width:68%"></div></div>
+  </div>
+
+  <div class="menu-grid">
+    <div class="menu-item" onclick="startQuiz()">
+      <span class="icon">🎯</span>
+      <div class="label">每日測驗</div>
+      <div class="sub">10題 ・ +50 EXP</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('vocab')">
+      <span class="icon">📚</span>
+      <div class="label">單字庫</div>
+      <div class="sub">6個主題</div>
+    </div>
+    <div class="menu-item" onclick="showScreen('profile')">
+      <span class="icon">🧑‍🚀</span>
+      <div class="label">我的角色</div>
+      <div class="sub">徽章 ・ 排名</div>
+    </div>
+    <div class="menu-item" onclick="showToast('排行榜功能即將上線！','correct-toast')">
+      <span class="icon">🏆</span>
+      <div class="label">排行榜</div>
+      <div class="sub">全球競賽</div>
+    </div>
+  </div>
+
+  <div class="section-title">每日任務</div>
+  <div class="card" style="max-width:420px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-weight:700">完成 5 題測驗</span>
+        <span style="font-size:0.8rem;color:var(--text-light)">5/5 ✅</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-weight:700">學習 3 個新單字</span>
+        <span style="font-size:0.8rem;color:var(--text-light)">1/3</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-weight:700">連續登入</span>
+        <span style="font-size:0.8rem;color:var(--flame)">🔥 7天</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ VOCAB SCREEN ══ -->
+<div class="screen pb-nav" id="screen-vocab">
+  <button class="back-btn" onclick="showScreen('home')">←</button>
+  <div class="logo" style="font-size:2rem;margin-bottom:4px">Word<span>Quest</span></div>
+  <div class="tagline" style="margin-bottom:16px">📚 單字庫</div>
+
+  <div class="topic-tabs" id="topic-tabs"></div>
+  <div class="word-grid" id="word-grid"></div>
+</div>
+
+<!-- ══ QUIZ SCREEN ══ -->
+<div class="screen" id="screen-quiz">
+  <div class="quiz-header">
+    <div class="quiz-meta">
+      <span class="q-counter" id="q-counter">問題 1 / 10</span>
+      <span class="q-score">⭐ <span id="q-score">0</span></span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="q-progress" style="width:10%"></div></div>
+  </div>
+
+  <div class="question-card">
+    <div class="q-type" id="q-type">選擇正確的中文意思</div>
+    <div class="q-word" id="q-word">adventure</div>
+    <div class="q-hint" id="q-hint">/ ədˈventʃər /</div>
+  </div>
+
+  <div class="options-grid" id="options-grid"></div>
+</div>
+
+<!-- ══ RESULT SCREEN ══ -->
+<div class="screen" id="screen-result">
+  <div class="logo" style="font-size:2rem;margin-top:20px">Word<span>Quest</span></div>
+  <div class="tagline" id="result-msg">太厲害了！🎉</div>
+
+  <div class="result-circle">
+    <div class="pct" id="result-pct">80%</div>
+    <div class="lbl">正確率</div>
+  </div>
+
+  <div class="result-stats">
+    <div class="r-stat"><div class="rv" id="r-correct">8</div><div class="rl">答對</div></div>
+    <div class="r-stat"><div class="rv" id="r-wrong">2</div><div class="rl">答錯</div></div>
+    <div class="r-stat"><div class="rv" id="r-exp">+40</div><div class="rl">EXP</div></div>
+  </div>
+
+  <div class="gap">
+    <button class="btn btn-primary" onclick="startQuiz()">再玩一次 🎮</button>
+    <button class="btn btn-secondary" onclick="showScreen('home')">回首頁</button>
+  </div>
+</div>
+
+<!-- ══ PROFILE SCREEN ══ -->
+<div class="screen pb-nav" id="screen-profile">
+  <button class="back-btn" onclick="showScreen('home')">←</button>
+  <div class="profile-avatar">🧑‍🚀</div>
+  <div class="profile-name">WordMaster</div>
+  <div class="profile-title">⭐ Explorer · Lv.12</div>
+
+  <div class="exp-wrap" style="max-width:400px">
+    <div class="exp-label"><span>升到 Lv.13 還需要</span><span>320 EXP</span></div>
+    <div class="exp-bar"><div class="exp-fill" style="width:68%"></div></div>
+  </div>
+
+  <div class="section-title">成就徽章</div>
+  <div class="badges-grid" id="badges-grid"></div>
+
+  <div class="section-title">學習統計</div>
+  <div class="card" style="max-width:400px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div style="text-align:center">
+        <div style="font-family:'Fredoka One',cursive;font-size:2rem;color:var(--ocean)">94</div>
+        <div style="font-size:0.75rem;font-weight:700;color:var(--text-light)">累積單字</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-family:'Fredoka One',cursive;font-size:2rem;color:var(--flame)">87%</div>
+        <div style="font-size:0.75rem;font-weight:700;color:var(--text-light)">平均正確率</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-family:'Fredoka One',cursive;font-size:2rem;color:var(--ocean)">42</div>
+        <div style="font-size:0.75rem;font-weight:700;color:var(--text-light)">完成測驗</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-family:'Fredoka One',cursive;font-size:2rem;color:var(--flame)">🔥7</div>
+        <div style="font-size:0.75rem;font-weight:700;color:var(--text-light)">連續天數</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ NAV ══ -->
+<nav class="nav" id="main-nav">
+  <div class="nav-item active" onclick="navTo('home',this)"><span class="ni">🏠</span><div class="nl">首頁</div></div>
+  <div class="nav-item" onclick="navTo('vocab',this)"><span class="ni">📚</span><div class="nl">單字</div></div>
+  <div class="nav-item" onclick="startQuiz();navActiveOnly(this)"><span class="ni">🎯</span><div class="nl">測驗</div></div>
+  <div class="nav-item" onclick="navTo('profile',this)"><span class="ni">🧑‍🚀</span><div class="nl">角色</div></div>
+</nav>
+
+<script>
+// ── DATA ──
+const topics = [
+  { id:'travel', label:'✈️ 旅遊', words:[
+    {en:'adventure',zh:'冒險',ph:'/ədˈventʃər/',pos:'n',status:'mastered',fav:false},
+    {en:'itinerary',zh:'行程',ph:'/aɪˈtɪnəreri/',pos:'n',status:'learning',fav:true},
+    {en:'departure',zh:'出發',ph:'/dɪˈpɑːrtʃər/',pos:'n',status:'mastered',fav:false},
+    {en:'passport',zh:'護照',ph:'/ˈpæspɔːrt/',pos:'n',status:'mastered',fav:false},
+    {en:'souvenir',zh:'紀念品',ph:'/ˌsuːvəˈnɪr/',pos:'n',status:'learning',fav:true},
+    {en:'landmark',zh:'地標',ph:'/ˈlændmɑːrk/',pos:'n',status:'new',fav:false},
+  ]},
+  { id:'tech', label:'💻 科技', words:[
+    {en:'algorithm',zh:'演算法',ph:'/ˈælɡərɪðəm/',pos:'n',status:'learning',fav:true},
+    {en:'interface',zh:'介面',ph:'/ˈɪntərfeɪs/',pos:'n',status:'mastered',fav:false},
+    {en:'database',zh:'資料庫',ph:'/ˈdeɪtəbeɪs/',pos:'n',status:'mastered',fav:false},
+    {en:'debugging',zh:'除錯',ph:'/dɪˈbʌɡɪŋ/',pos:'v',status:'new',fav:false},
+    {en:'encryption',zh:'加密',ph:'/ɪnˈkrɪpʃən/',pos:'n',status:'learning',fav:false},
+    {en:'bandwidth',zh:'頻寬',ph:'/ˈbændwɪdθ/',pos:'n',status:'new',fav:false},
+  ]},
+  { id:'food', label:'🍜 美食', words:[
+    {en:'appetizer',zh:'開胃菜',ph:'/ˈæpɪtaɪzər/',pos:'n',status:'mastered',fav:false},
+    {en:'savory',zh:'鹹香的',ph:'/ˈseɪvəri/',pos:'adj',status:'learning',fav:true},
+    {en:'cuisine',zh:'料理',ph:'/kwɪˈziːn/',pos:'n',status:'mastered',fav:false},
+    {en:'marinade',zh:'醃料',ph:'/ˈmærɪneɪd/',pos:'n',status:'new',fav:false},
+    {en:'garnish',zh:'裝飾',ph:'/ˈɡɑːrnɪʃ/',pos:'n',status:'learning',fav:false},
+    {en:'broth',zh:'湯底',ph:'/brɒθ/',pos:'n',status:'new',fav:false},
+  ]},
+  { id:'biz', label:'💼 商業', words:[
+    {en:'revenue',zh:'營收',ph:'/ˈrevənjuː/',pos:'n',status:'mastered',fav:true},
+    {en:'portfolio',zh:'投資組合',ph:'/pɔːrtˈfoʊlioʊ/',pos:'n',status:'learning',fav:false},
+    {en:'negotiation',zh:'談判',ph:'/nɪˌɡoʊʃiˈeɪʃən/',pos:'n',status:'mastered',fav:false},
+    {en:'leverage',zh:'槓桿',ph:'/ˈliːvərɪdʒ/',pos:'n',status:'new',fav:false},
+    {en:'stakeholder',zh:'利害關係人',ph:'/ˈsteɪkhoʊldər/',pos:'n',status:'learning',fav:false},
+    {en:'acquisition',zh:'收購',ph:'/ˌækwɪˈzɪʃən/',pos:'n',status:'new',fav:false},
+  ]},
+  { id:'daily', label:'🏠 日常', words:[
+    {en:'commute',zh:'通勤',ph:'/kəˈmjuːt/',pos:'v',status:'mastered',fav:false},
+    {en:'chores',zh:'家務',ph:'/tʃɔːrz/',pos:'n',status:'mastered',fav:true},
+    {en:'schedule',zh:'時程',ph:'/ˈskedʒuːl/',pos:'n',status:'mastered',fav:false},
+    {en:'groceries',zh:'生活雜貨',ph:'/ˈɡroʊsəriz/',pos:'n',status:'learning',fav:false},
+    {en:'appliance',zh:'家電',ph:'/əˈplaɪəns/',pos:'n',status:'new',fav:false},
+    {en:'laundry',zh:'洗衣',ph:'/ˈlɔːndri/',pos:'n',status:'mastered',fav:false},
+  ]},
+  { id:'nature', label:'🌿 自然', words:[
+    {en:'ecosystem',zh:'生態系統',ph:'/ˈiːkoʊsɪstəm/',pos:'n',status:'new',fav:false},
+    {en:'hibernate',zh:'冬眠',ph:'/ˈhaɪbərneɪt/',pos:'v',status:'learning',fav:true},
+    {en:'watershed',zh:'分水嶺',ph:'/ˈwɔːtərʃed/',pos:'n',status:'new',fav:false},
+    {en:'canopy',zh:'樹冠層',ph:'/ˈkænəpi/',pos:'n',status:'mastered',fav:false},
+    {en:'migration',zh:'遷徙',ph:'/maɪˈɡreɪʃən/',pos:'n',status:'learning',fav:false},
+    {en:'glacier',zh:'冰河',ph:'/ˈɡleɪʃər/',pos:'n',status:'new',fav:false},
+  ]},
+];
+
+let currentTopic = 0;
+let quizQ = [], quizIdx = 0, quizScore = 0, quizCorrect = 0;
+
+// ── SCREENS ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  const nav = document.getElementById('main-nav');
+  nav.style.display = ['home','vocab','profile'].includes(id) ? 'flex' : 'none';
+  if (id === 'vocab') renderVocab();
+  if (id === 'profile') renderProfile();
+}
+
+function navTo(id, el) {
+  navActiveOnly(el);
+  showScreen(id);
+}
+function navActiveOnly(el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── VOCAB ──
+function renderVocab() {
+  const tabs = document.getElementById('topic-tabs');
+  tabs.innerHTML = topics.map((t, i) => `<div class="tab ${i===currentTopic?'active':''}" onclick="switchTopic(${i})">${t.label}</div>`).join('');
+  renderWords();
+}
+function switchTopic(i) {
+  currentTopic = i;
+  renderVocab();
+}
+function renderWords() {
+  const grid = document.getElementById('word-grid');
+  const words = topics[currentTopic].words;
+  grid.innerHTML = words.map((w, wi) => `
+    <div class="word-card">
+      <div class="status-dot dot-${w.status}"></div>
+      <div class="pos-badge">${w.pos}</div>
+      <div class="en">${w.en}</div>
+      <div class="phonetic">${w.ph}</div>
+      <div class="zh">${w.zh}</div>
+      <div class="fav" onclick="toggleFav(${wi})">${w.fav ? '❤️' : '🤍'}</div>
+    </div>
+  `).join('');
+}
+function toggleFav(wi) {
+  topics[currentTopic].words[wi].fav = !topics[currentTopic].words[wi].fav;
+  renderWords();
+}
+
+// ── QUIZ ──
+function buildQuizPool() {
+  let pool = [];
+  topics.forEach(t => pool = pool.concat(t.words.map(w => ({...w, topic: t.label}))));
+  return pool.sort(() => Math.random() - 0.5).slice(0, 10);
+}
+
+function startQuiz() {
+  quizQ = buildQuizPool();
+  quizIdx = 0; quizScore = 0; quizCorrect = 0;
+  showScreen('quiz');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = quizQ[quizIdx];
+  const total = quizQ.length;
+  document.getElementById('q-counter').textContent = `問題 ${quizIdx+1} / ${total}`;
+  document.getElementById('q-score').textContent = quizScore;
+  document.getElementById('q-progress').style.width = ((quizIdx+1)/total*100) + '%';
+  document.getElementById('q-type').textContent = '選擇正確的中文意思';
+  document.getElementById('q-word').textContent = q.en;
+  document.getElementById('q-hint').textContent = q.ph;
+
+  // Build wrong answers from pool
+  let allZh = [];
+  topics.forEach(t => t.words.forEach(w => { if(w.zh !== q.zh) allZh.push(w.zh); }));
+  allZh = allZh.sort(() => Math.random() - 0.5).slice(0,3);
+  const choices = [q.zh, ...allZh].sort(() => Math.random() - 0.5);
+
+  const grid = document.getElementById('options-grid');
+  grid.innerHTML = choices.map(c => `
+    <button class="option-btn" onclick="answer(this,'${c}','${q.zh}')">${c}</button>
+  `).join('');
+}
+
+function answer(btn, chosen, correct) {
+  document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    quizScore += 10; quizCorrect++;
+    showToast('🎉 答對了！+10分', 'correct-toast');
+    document.getElementById('q-score').textContent = quizScore;
+  } else {
+    btn.classList.add('wrong');
+    document.querySelectorAll('.option-btn').forEach(b => { if (b.textContent === correct) b.classList.add('correct'); });
+    showToast('❌ 答錯了！正確：' + correct, 'wrong-toast');
+  }
+  setTimeout(() => {
+    quizIdx++;
+    if (quizIdx >= quizQ.length) showResult();
+    else renderQuestion();
+  }, 1200);
+}
+
+function showResult() {
+  const pct = Math.round(quizCorrect / quizQ.length * 100);
+  const exp = quizCorrect * 5;
+  document.getElementById('result-pct').textContent = pct + '%';
+  document.getElementById('r-correct').textContent = quizCorrect;
+  document.getElementById('r-wrong').textContent = quizQ.length - quizCorrect;
+  document.getElementById('r-exp').textContent = '+' + exp;
+  document.getElementById('result-msg').textContent = pct >= 80 ? '太厲害了！🎉' : pct >= 60 ? '不錯喔！繼續加油 💪' : '再努力一下！📚';
+  showScreen('result');
+  if (pct >= 80) fireConfetti();
+  // Update EXP
+  let fill = parseInt(document.getElementById('exp-fill').style.width) + exp/10;
+  if (fill > 100) fill = 100;
+  document.getElementById('exp-fill').style.width = fill + '%';
+}
+
+// ── BADGES ──
+const badges = [
+  {icon:'🌟', name:'首個單字', locked:false},
+  {icon:'🔥', name:'連續7天', locked:false},
+  {icon:'💯', name:'完美測驗', locked:false},
+  {icon:'📚', name:'百字達人', locked:true},
+  {icon:'🏆', name:'排行冠軍', locked:true},
+  {icon:'🌍', name:'環遊世界', locked:true},
+  {icon:'⚡', name:'閃電答題', locked:false},
+  {icon:'🧠', name:'記憶大師', locked:true},
+];
+function renderProfile() {
+  document.getElementById('badges-grid').innerHTML = badges.map(b =>
+    `<div class="badge ${b.locked?'locked':''}"><div class="bicon">${b.icon}</div><div class="bname">${b.name}</div></div>`
+  ).join('');
+}
+
+// ── TOAST ──
+function showToast(msg, cls) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + cls + ' show';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ── CONFETTI ──
+function fireConfetti() {
+  const c = document.getElementById('confetti');
+  c.innerHTML = '';
+  const colors = ['#4FC3F7','#FFD54F','#FF7043','#69F0AE','#CE93D8'];
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.cssText = `
+      left:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${1.2+Math.random()*1.5}s;
+      animation-delay:${Math.random()*0.6}s;
+      width:${6+Math.random()*10}px;height:${6+Math.random()*10}px;
+      border-radius:${Math.random()>0.5?'50%':'2px'};
+    `;
+    c.appendChild(p);
+  }
+  setTimeout(() => c.innerHTML = '', 3000);
+}
+
+// ── INIT ──
+renderVocab();
+renderProfile();
+</script>
+</body>
+</html>
